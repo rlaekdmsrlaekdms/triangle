@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>이등변삼각형의 성질 (종이접기 시뮬레이터)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #f3f4f6; /* bg-gray-100 */
+            color: #1f2937; /* text-gray-800 */
+        }
+        
+        .perspective-container {
+            perspective: 1200px;
+        }
+
+        .fold-element {
+            transform-style: preserve-3d;
+            transform-origin: 200px top; /* Center axis for folding (X=200) */
+            will-change: transform;
+        }
+
+        /* SVG styles */
+        .triangle-path {
+            stroke-linejoin: round;
+            stroke-linecap: round;
+        }
+
+        .fade-label {
+            transition: opacity 0.2s ease-in-out;
+        }
+
+        /* Slider Styles */
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 24px;
+            width: 24px;
+            border-radius: 50%;
+            background: #3b82f6;
+            cursor: pointer;
+            margin-top: -8px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 8px;
+            cursor: pointer;
+            background: #d1d5db;
+            border-radius: 4px;
+        }
+        input[type=range]:focus {
+            outline: none;
+        }
+
+        /* Checkbox Styles */
+        .custom-checkbox {
+            appearance: none;
+            width: 24px;
+            height: 24px;
+            border: 2px solid #3b82f6;
+            border-radius: 6px;
+            outline: none;
+            cursor: pointer;
+            position: relative;
+            display: inline-block;
+            vertical-align: middle;
+            transition: all 0.2s;
+        }
+        .custom-checkbox:checked {
+            background-color: #3b82f6;
+        }
+        .custom-checkbox:checked::after {
+            content: '';
+            position: absolute;
+            left: 7px;
+            top: 3px;
+            width: 6px;
+            height: 12px;
+            border: solid white;
+            border-width: 0 2px 2px 0;
+            transform: rotate(45deg);
+        }
+
+        /* Toast Animation */
+        .toast {
+            visibility: hidden;
+            opacity: 0;
+            transform: translateY(20px) translateX(-50%);
+            transition: all 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+        }
+        .toast.show {
+            visibility: visible;
+            opacity: 1;
+            transform: translateY(0) translateX(-50%);
+        }
+
+        /* Highlight animation for formula text */
+        .highlight-text {
+            animation: pulse-color 1.5s infinite alternate;
+        }
+        @keyframes pulse-color {
+            from { color: #2563eb; text-shadow: 0 0 5px rgba(37, 99, 235, 0.2); }
+            to { color: #1d4ed8; text-shadow: 0 0 10px rgba(37, 99, 235, 0.6); }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col pt-6 px-4 pb-12">
+
+    <header class="max-w-4xl mx-auto w-full text-center mb-6">
+        <h1 class="text-3xl font-extrabold text-gray-800 mb-2">
+            <i class="fa-solid fa-shapes text-blue-500 mr-2"></i>이등변삼각형의 성질
+        </h1>
+        <p class="text-gray-600">종이접기로 이등변삼각형의 두 가지 성질을 직접 증명해 보세요!</p>
+    </header>
+
+    <main class="max-w-4xl mx-auto w-full flex-grow flex flex-col bg-white rounded-2xl shadow-xl overflow-hidden border border-gray-100">
+        
+        <nav class="flex border-b border-gray-200">
+            <button onclick="switchTab(1)" id="tab-1" class="flex-1 py-4 text-center font-bold text-blue-600 border-b-4 border-blue-600 bg-blue-50/50 transition-colors">
+                1. 기본 접기
+            </button>
+            <button onclick="switchTab(2)" id="tab-2" class="flex-1 py-4 text-center font-bold text-gray-500 border-b-4 border-transparent hover:bg-gray-50 transition-colors">
+                2. 성질 ①: 밑각
+            </button>
+            <button onclick="switchTab(3)" id="tab-3" class="flex-1 py-4 text-center font-bold text-gray-500 border-b-4 border-transparent hover:bg-gray-50 transition-colors">
+                3. 성질 ②: 수직이등분
+            </button>
+        </nav>
+
+        <div class="flex flex-col md:flex-row flex-grow p-6 gap-8">
+            
+            <div class="flex-1 flex flex-col items-center justify-center">
+                
+                <!-- Instruction text for current step -->
+                <div id="instruction-text" class="text-center font-medium text-blue-700 bg-blue-50 px-4 py-2 rounded-full mb-6 text-sm">
+                    슬라이더를 움직이거나 버튼을 눌러 삼각형을 반으로 접어보세요.
+                </div>
+
+                <!-- 3D Canvas -->
+                <div class="relative w-[400px] h-[360px] perspective-container mx-auto">
+                    
+                    <!-- Right Triangle (Static Base) -->
+                    <svg class="absolute inset-0 w-full h-full" viewBox="0 0 400 360">
+                        <defs>
+                            <!-- Right angle marker pattern -->
+                            <marker id="right-angle" markerWidth="20" markerHeight="20" refX="20" refY="0" orient="auto">
+                                <polyline points="0,0 0,15 15,15" fill="none" stroke="#dc2626" stroke-width="2"/>
+                            </marker>
+                        </defs>
+
+                        <!-- Right Area Background -->
+                        <!-- Points: A(200,30) C(350,330) D(200,330) -->
+                        <polygon points="200,30 350,330 200,330" fill="rgba(59, 130, 246, 0.15)" stroke="#3b82f6" stroke-width="2" class="triangle-path" />
+                        
+                        <!-- Center Dotted Line (AD) -->
+                        <line x1="200" y1="30" x2="200" y2="330" stroke="#94a3b8" stroke-dasharray="6,6" stroke-width="2" />
+                        
+                        <!-- Right Tick mark (AC) -->
+                        <line x1="281" y1="174" x2="269" y2="186" stroke="#1e3a8a" stroke-width="3" />
+                        <line x1="286" y1="179" x2="274" y2="191" stroke="#1e3a8a" stroke-width="3" />
+
+                        <!-- Angle A Right (Page 3) -->
+                        <g id="angle-a-right-group" style="display: none;">
+                            <path d="M 200 30 L 200 80 A 50 50 0 0 0 222.4 74.7 Z" fill="rgba(34, 197, 94, 0.3)" stroke="#16a34a" stroke-width="2" />
+                            <line x1="210.3" y1="73.8" x2="212.6" y2="83.5" stroke="#16a34a" stroke-width="2" />
+                        </g>
+
+                        <!-- Right Angle Marker (Page 3) -->
+                        <g id="right-angle-group" style="display: none;">
+                            <!-- Square at D on right side -->
+                            <path d="M 200 315 L 215 315 L 215 330" fill="none" stroke="#ef4444" stroke-width="2"/>
+                        </g>
+
+                        <!-- Angle C Arc (Page 2) -->
+                        <g id="angle-c-group" style="display: none;">
+                            <path d="M 350 330 L 310 330 A 40 40 0 0 1 332.1 294.2 Z" fill="rgba(234, 179, 8, 0.4)" stroke="#ca8a04" stroke-width="2" />
+                            <text x="315" y="320" font-weight="bold" fill="#854d0e" class="text-sm">∠C</text>
+                        </g>
+
+                        <!-- Length Label CD (Page 3) -->
+                        <g id="length-cd-group" style="display: none;">
+                            <line x1="205" y1="345" x2="345" y2="345" stroke="#4b5563" stroke-width="1" marker-start="url(#arrow-start)" marker-end="url(#arrow-end)"/>
+                            <path d="M 205 340 L 205 350 M 345 340 L 345 350" stroke="#4b5563" stroke-width="1" />
+                            <text x="275" y="360" text-anchor="middle" font-size="12" fill="#374151" font-weight="bold">CD</text>
+                        </g>
+
+                        <!-- Static Labels (A, C, D) -->
+                        <text x="195" y="20" font-weight="bold" text-anchor="middle" fill="#1f2937" font-size="16">A</text>
+                        <text x="365" y="340" font-weight="bold" fill="#1f2937" font-size="16">C</text>
+                        <text x="200" y="350" font-weight="bold" text-anchor="middle" fill="#1f2937" font-size="16">D</text>
+                    </svg>
+
+                    <div id="fold-wrapper" class="absolute inset-0 w-full h-full fold-element z-10">
+                        <svg class="absolute inset-0 w-full h-full" viewBox="0 0 400 360">
+                            
+                            <!-- Left Area Background -->
+                            <!-- Points: A(200,30) B(50,330) D(200,330) -->
+                            <polygon points="200,30 50,330 200,330" fill="rgba(59, 130, 246, 0.25)" stroke="#2563eb" stroke-width="2" class="triangle-path" />
+                            
+                            <!-- Left Tick mark (AB) - Matches AC when folded -->
+                            <!-- AB Midpoint: (125, 180). Slope matches folding. -->
+                            <g id="left-ticks" class="fade-label">
+                                <line x1="119" y1="174" x2="131" y2="186" stroke="#1e3a8a" stroke-width="3" />
+                                <line x1="114" y1="179" x2="126" y2="191" stroke="#1e3a8a" stroke-width="3" />
+                            </g>
+
+                            <!-- Angle A Left (Page 3) -->
+                            <g id="angle-a-left-group" class="fade-label" style="display: none;">
+                                <path d="M 200 30 L 200 80 A 50 50 0 0 1 177.6 74.7 Z" fill="rgba(34, 197, 94, 0.3)" stroke="#16a34a" stroke-width="2" />
+                                <line x1="189.7" y1="73.8" x2="187.4" y2="83.5" stroke="#16a34a" stroke-width="2" />
+                            </g>
+
+                            <!-- Left Angle Marker at D (Page 3) -->
+                            <g id="left-angle-d-group" class="fade-label" style="display: none;">
+                                <path d="M 200 315 L 185 315 L 185 330" fill="none" stroke="#ef4444" stroke-width="2"/>
+                            </g>
+
+                            <!-- Angle B Arc (Page 2) -->
+                            <g id="angle-b-group" class="fade-label" style="display: none;">
+                                <path d="M 50 330 L 90 330 A 40 40 0 0 0 67.9 294.2 Z" fill="rgba(234, 179, 8, 0.4)" stroke="#ca8a04" stroke-width="2" />
+                                <text x="70" y="320" font-weight="bold" fill="#854d0e" class="text-sm">∠B</text>
+                            </g>
+
+                            <!-- Length Label BD (Page 3) -->
+                            <g id="length-bd-group" class="fade-label" style="display: none;">
+                                <path d="M 55 340 L 55 350 M 195 340 L 195 350" stroke="#4b5563" stroke-width="1" />
+                                <line x1="55" y1="345" x2="195" y2="345" stroke="#4b5563" stroke-width="1" />
+                                <text x="125" y="360" text-anchor="middle" font-size="12" fill="#374151" font-weight="bold">BD</text>
+                            </g>
+
+                            <!-- Label B -->
+                            <text id="label-b" x="35" y="340" font-weight="bold" fill="#1f2937" font-size="16" class="fade-label">B</text>
+                        </svg>
+                    </div>
+
+                </div>
+            </div>
+
+            <div class="flex-1 flex flex-col justify-center max-w-sm w-full mx-auto">
+                
+                <!-- Fold Controls -->
+                <div class="bg-gray-50 p-6 rounded-xl border border-gray-200 mb-6 shadow-sm">
+                    <h3 class="font-bold text-gray-700 mb-4 flex justify-between items-center">
+                        접기 조작부
+                        <span id="progress-text" class="text-sm text-blue-600 bg-blue-100 px-2 py-1 rounded">0%</span>
+                    </h3>
+                    
+                    <input type="range" id="fold-slider" min="0" max="100" value="0" class="mb-6">
+                    
+                    <button id="play-btn" onclick="togglePlay()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-lg shadow-md transition-all flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-play" id="play-icon"></i>
+                        <span id="play-text">반으로 접기</span>
+                    </button>
+                </div>
+
+                <div id="result-panel" class="bg-white p-6 rounded-xl border-2 border-dashed border-gray-300 h-[180px] flex flex-col justify-center opacity-50 transition-opacity">
+                    
+                    <!-- Page 1 Content -->
+                    <div id="panel-content-1" class="text-center text-gray-500">
+                        <i class="fa-solid fa-arrow-left mt-2 mb-3 text-2xl text-gray-300"></i>
+                        <p>상단의 2번 탭을 눌러<br>첫 번째 성질을 확인해 보세요.</p>
+                    </div>
+
+                    <!-- Page 2 Content -->
+                    <div id="panel-content-2" class="hidden flex-col items-center">
+                        <label class="flex items-center gap-3 cursor-pointer p-3 hover:bg-blue-50 rounded-lg transition-colors w-full justify-center">
+                            <input type="checkbox" id="check-p2" class="custom-checkbox" disabled onchange="handleCheckbox(2)">
+                            <span class="font-bold text-gray-700">결과 확인하기 (밑각)</span>
+                        </label>
+                        <div id="result-text-2" class="mt-4 opacity-0 transition-opacity duration-500">
+                            <p class="text-2xl font-black text-center highlight-text">∠B = ∠C</p>
+                        </div>
+                    </div>
+
+                    <!-- Page 3 Content -->
+                    <div id="panel-content-3" class="hidden flex-col items-center">
+                        <label class="flex items-center gap-3 cursor-pointer p-3 hover:bg-blue-50 rounded-lg transition-colors w-full justify-center">
+                            <input type="checkbox" id="check-p3" class="custom-checkbox" disabled onchange="handleCheckbox(3)">
+                            <span class="font-bold text-gray-700">결과 확인하기 (수직이등분)</span>
+                        </label>
+                        <div id="result-text-3" class="mt-4 opacity-0 transition-opacity duration-500 text-center">
+                            <p class="text-lg font-black highlight-text mb-1">∠ADB = ∠ADC = 90°</p>
+                            <p class="text-lg font-black highlight-text">선분 BD = 선분 CD</p>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <div id="toast" class="toast fixed bottom-8 left-1/2 bg-blue-900 text-white px-6 py-4 rounded-xl shadow-2xl flex items-center gap-4 z-50">
+        <div class="bg-blue-500 text-white rounded-full w-8 h-8 flex items-center justify-center flex-shrink-0">
+            <i class="fa-solid fa-check"></i>
+        </div>
+        <p id="toast-message" class="font-bold text-lg">메시지</p>
+    </div>
+
+    <script>
+        // State variables
+        let currentTab = 1;
+        let foldProgress = 0; // 0 to 100
+        let isPlaying = false;
+        let animationFrameId = null;
+
+        // DOM Elements
+        const foldWrapper = document.getElementById('fold-wrapper');
+        const slider = document.getElementById('fold-slider');
+        const progressText = document.getElementById('progress-text');
+        const playBtn = document.getElementById('play-btn');
+        const playIcon = document.getElementById('play-icon');
+        const playText = document.getElementById('play-text');
+        const fadeLabels = document.querySelectorAll('.fade-label');
+        const resultPanel = document.getElementById('result-panel');
+
+        // SVG Groups mapping
+        const svgElements = {
+            2: ['angle-b-group', 'angle-c-group'],
+            3: ['left-angle-d-group', 'right-angle-group', 'length-bd-group', 'length-cd-group', 'angle-a-left-group', 'angle-a-right-group']
+        };
+
+        // Initialize
+        switchTab(1);
+        updateFold(0);
+
+        // Slider Event Listener
+        slider.addEventListener('input', (e) => {
+            if (isPlaying) {
+                cancelAnimationFrame(animationFrameId);
+                isPlaying = false;
+                updatePlayButtonUI();
+            }
+            updateFold(parseInt(e.target.value));
+        });
+
+        function updateFold(progress) {
+            foldProgress = progress;
+            slider.value = progress;
+            progressText.innerText = `${Math.round(progress)}%`;
+
+            // Calculate rotation (0% -> 0deg, 100% -> 180deg)
+            const degrees = (progress / 100) * 180;
+            
+            // Apply 3D Transform
+            foldWrapper.style.transform = `rotateY(${degrees}deg)`;
+
+            // Fade out labels on the moving part to avoid messy overlap text backwards
+            // Starts fading out after 40%, completely gone by 80%
+            const opacity = progress < 40 ? 1 : Math.max(0, 1 - (progress - 40) / 40);
+            fadeLabels.forEach(el => {
+                el.style.opacity = opacity;
+            });
+
+            // Special UI updates when fully folded
+            if (progress === 100) {
+                // Fully folded
+                enableCheckboxIfActive();
+                resultPanel.style.opacity = 1;
+                resultPanel.classList.replace('border-gray-300', 'border-blue-400');
+            } else {
+                // Not fully folded
+                disableCheckboxes();
+                
+                // If the user un-folds, hide results but don't uncheck visually until checked status handled
+                if(currentTab !== 1) {
+                    resultPanel.style.opacity = 0.5;
+                    resultPanel.classList.replace('border-blue-400', 'border-gray-300');
+                }
+            }
+        }
+
+        function togglePlay() {
+            if (isPlaying) {
+                // Stop
+                isPlaying = false;
+                cancelAnimationFrame(animationFrameId);
+                updatePlayButtonUI();
+            } else {
+                // Play
+                isPlaying = true;
+                updatePlayButtonUI();
+                
+                // Determine direction based on current progress
+                const direction = foldProgress >= 100 ? -1 : 1;
+                
+                let lastTime = performance.now();
+                const speed = 60; // Percent per second
+
+                function animate(currentTime) {
+                    if (!isPlaying) return;
+                    
+                    const dt = (currentTime - lastTime) / 1000;
+                    lastTime = currentTime;
+
+                    foldProgress += direction * speed * dt;
+
+                    if (direction === 1 && foldProgress >= 100) {
+                        foldProgress = 100;
+                        isPlaying = false;
+                    } else if (direction === -1 && foldProgress <= 0) {
+                        foldProgress = 0;
+                        isPlaying = false;
+                    }
+
+                    updateFold(foldProgress);
+
+                    if (isPlaying) {
+                        animationFrameId = requestAnimationFrame(animate);
+                    } else {
+                        updatePlayButtonUI();
+                    }
+                }
+
+                animationFrameId = requestAnimationFrame(animate);
+            }
+        }
+
+        function updatePlayButtonUI() {
+            if (isPlaying) {
+                playIcon.className = "fa-solid fa-pause";
+                playText.innerText = "일시정지";
+                playBtn.classList.replace('bg-blue-600', 'bg-orange-500');
+                playBtn.classList.replace('hover:bg-blue-700', 'hover:bg-orange-600');
+            } else {
+                const isFolded = foldProgress >= 100;
+                playIcon.className = isFolded ? "fa-solid fa-backward-step" : "fa-solid fa-play";
+                playText.innerText = isFolded ? "다시 펴기" : "반으로 접기";
+                playBtn.classList.replace('bg-orange-500', 'bg-blue-600');
+                playBtn.classList.replace('hover:bg-orange-600', 'hover:bg-blue-700');
+            }
+        }
+
+        function switchTab(tabId) {
+            currentTab = tabId;
+
+            // Reset UI
+            if (isPlaying) togglePlay(); // Stop animation
+            updateFold(0); // Reset fold to 0
+
+            // Update Tab styling
+            for (let i = 1; i <= 3; i++) {
+                const tab = document.getElementById(`tab-${i}`);
+                if (i === tabId) {
+                    tab.classList.replace('text-gray-500', 'text-blue-600');
+                    tab.classList.replace('border-transparent', 'border-blue-600');
+                    tab.classList.replace('hover:bg-gray-50', 'bg-blue-50/50');
+                } else {
+                    tab.classList.replace('text-blue-600', 'text-gray-500');
+                    tab.classList.replace('border-blue-600', 'border-transparent');
+                    tab.classList.replace('bg-blue-50/50', 'hover:bg-gray-50');
+                }
+            }
+
+            // Update Instructions
+            const instText = document.getElementById('instruction-text');
+            if(tabId === 1) instText.innerText = "슬라이더를 움직이거나 버튼을 눌러 삼각형을 반으로 접어보세요.";
+            if(tabId === 2) instText.innerText = "삼각형을 접어 밑각(B와 C)이 포개어지는지 확인하세요.";
+            if(tabId === 3) instText.innerText = "접었을 때 교점(D)의 각도와 선분 길이를 확인하세요.";
+
+            // Show relevant panel content
+            for (let i = 1; i <= 3; i++) {
+                const panelContent = document.getElementById(`panel-content-${i}`);
+                if (i === tabId) {
+                    panelContent.classList.remove('hidden');
+                    panelContent.classList.add('flex');
+                } else {
+                    panelContent.classList.add('hidden');
+                    panelContent.classList.remove('flex');
+                }
+            }
+
+            // Hide/Show SVG groups based on page
+            Object.keys(svgElements).forEach(key => {
+                const groupList = svgElements[key];
+                const displayVal = (parseInt(key) === tabId) ? '' : 'none';
+                groupList.forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el) el.style.display = displayVal;
+                });
+            });
+
+            // Reset checkboxes
+            document.getElementById('check-p2').checked = false;
+            document.getElementById('check-p3').checked = false;
+            document.getElementById('result-text-2').style.opacity = 0;
+            document.getElementById('result-text-3').style.opacity = 0;
+            
+            // Adjust panel opacity
+            resultPanel.style.opacity = tabId === 1 ? 1 : 0.5;
+            resultPanel.className = `bg-white p-6 rounded-xl border-2 border-dashed ${tabId === 1 ? 'border-gray-200' : 'border-gray-300'} h-[180px] flex flex-col justify-center transition-all`;
+        }
+
+        function enableCheckboxIfActive() {
+            if (currentTab === 2) {
+                document.getElementById('check-p2').disabled = false;
+            } else if (currentTab === 3) {
+                document.getElementById('check-p3').disabled = false;
+            }
+        }
+
+        function disableCheckboxes() {
+            document.getElementById('check-p2').disabled = true;
+            document.getElementById('check-p3').disabled = true;
+        }
+
+        function handleCheckbox(tabId) {
+            const isChecked = document.getElementById(`check-p${tabId}`).checked;
+            const resultText = document.getElementById(`result-text-${tabId}`);
+            
+            if (isChecked) {
+                // Show result text
+                resultText.style.opacity = 1;
+
+                // Show toast
+                let msg = "";
+                if (tabId === 2) msg = "이등변삼각형의 두 밑각의 크기는 같다!";
+                if (tabId === 3) msg = "꼭지각의 이등분선은 밑변을 수직이등분한다!";
+                showToast(msg);
+            } else {
+                resultText.style.opacity = 0;
+            }
+        }
+
+        let toastTimeout;
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-message').innerText = message;
+            
+            toast.classList.add('show');
+            
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.remove('show');
+            }, 3000);
+        }
+
+    </script>
+</body>
+</html>
